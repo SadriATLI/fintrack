@@ -1,0 +1,27 @@
+{
+  "name": "fintrack",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FinTrack monorepo for backend, frontend, and shared tooling",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "tsc -b",
+    "build:clean": "rimraf **/dist **/build",
+    "lint": "eslint . --ext .ts,.tsx,.js,.jsx",
+    "format": "prettier --write .",
+    "typecheck": "tsc -b --pretty",
+    "test": "echo 'Run tests from each workspace' && exit 0"
+  },
+  "engines": {
+    "node": ">=18.17.0",
+    "npm": ">=9"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://example.com/fintrack.git"
+  },
+  "license": "MIT"
+}
