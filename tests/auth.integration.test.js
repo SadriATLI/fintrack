@@ -1,52 +1,25 @@
 process.env.DATABASE_URL = process.env.DATABASE_URL || 'file:./prisma/test.db';
 
 const request = require('supertest');
-const fs = require('fs');
-const path = require('path');
 const app = require('../src/app');
 const prisma = require('../src/prisma');
 const { ACCESS_COOKIE_NAME, REFRESH_COOKIE_NAME } = require('../src/services/tokenService');
-
-const testDbPath = path.join(__dirname, '..', 'prisma', 'test.db');
+const {
+  setupTestDatabase,
+  truncateAllData,
+  teardownTestDatabase,
+} = require('./helpers/database');
 
 beforeAll(async () => {
-  if (fs.existsSync(testDbPath)) {
-    fs.unlinkSync(testDbPath);
-  }
-  await prisma.$connect();
-
-  const migrationSql = fs.readFileSync(
-    path.join(
-      __dirname,
-      '..',
-      'prisma',
-      'migrations',
-      '20231016063000_init',
-      'migration.sql'
-    ),
-    'utf8'
-  );
-
-  const statements = migrationSql
-    .split(/;\s*\n/)
-    .map((statement) => statement.trim())
-    .filter(Boolean);
-
-  // eslint-disable-next-line no-restricted-syntax
-  for (const statement of statements) {
-    await prisma.$executeRawUnsafe(`${statement};`);
-  }
+  await setupTestDatabase();
 });
 
 afterEach(async () => {
-  await prisma.kullanici.deleteMany();
+  await truncateAllData();
 });
 
 afterAll(async () => {
-  await prisma.$disconnect();
-  if (fs.existsSync(testDbPath)) {
-    fs.unlinkSync(testDbPath);
-  }
+  await teardownTestDatabase();
 });
 
 function expectAuthCookies(setCookieHeader) {

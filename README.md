@@ -11,6 +11,8 @@ Fintrack, finansal ve mali işlemleri çoklu tenant desteğiyle yönetmek üzere
   - [Sunucuyu Çalıştırma](#sunucuyu-çalıştırma)
   - [Testler](#testler)
 - [Kimlik Doğrulama API'si](#kimlik-doğrulama-apis)
+- [Kasa/Banka Modülü](#kasa-banka-modülü)
+- [Finans API'si](#finans-apis)
 - [Çoklu Tenant Uygulaması](#çoklu-tenant-uygulaması)
 - [Frontend Uygulaması](#frontend-uygulaması)
   - [Kurulum](#kurulum)
@@ -20,8 +22,9 @@ Fintrack, finansal ve mali işlemleri çoklu tenant desteğiyle yönetmek üzere
 ## Mimari Genel Bakış
 
 - **Backend**: Node.js + Express + Prisma (SQLite varsayılan), JWT tabanlı erişim ve yenileme token'ları, bcrypt tabanlı parola saklama.
+- **Finans Modülü**: Prisma Decimal destekli kasa/banka hesapları, gelir/gider ve virman hareketleri, kategoriler ile otomatik bakiye güncellemesi.
 - **Frontend**: Vite + React + React Router + React Query, httpOnly çerezler üzerinden token yönetimi ve otomatik refresh akışı.
-- **Testler**: Jest + Supertest ile uçtan uca kimlik doğrulama senaryoları.
+- **Testler**: Jest + Supertest ile kimlik doğrulama ve finansal işlemler için çoklu tenant izolasyonunu kapsayan uçtan uca senaryolar.
 
 ## Backend Kurulumu
 
@@ -74,7 +77,7 @@ Jest ile kimlik doğrulama akışını uçtan uca test etmek için:
 npm test
 ```
 
-Testler, izole SQLite dosyası üzerinde çalışır ve kayıt, giriş, yenileme, çıkış ve tenant izolasyonunu doğrular.
+Testler, izole SQLite dosyası üzerinde çalışır ve kayıt/giriş akışlarının yanı sıra hesap oluşturma, gelir/gider hareketleri, virman ve tenant izolasyonunu doğrular.
 
 ## Kimlik Doğrulama API'si
 
@@ -88,6 +91,39 @@ Testler, izole SQLite dosyası üzerinde çalışır ve kayıt, giriş, yenileme
 | `POST` | `/auth/forgot-password` | Tenant ve e-posta alır, şifre sıfırlama sürecini tetikler (simülasyon) |
 
 Tüm istekler Zod şemaları ile doğrulanır, parolalar `bcryptjs` kullanarak hash'lenir. Token rotasyonu, `refreshTokenVersion` alanı ile yönetilir; her başarılı giriş/yenileme/çıkış işlemi eski yenileme token'larını geçersiz kılar.
+
+## Kasa/Banka Modülü
+
+- **Hesaplar**: KASA ve BANKA tipleri desteklenir, her hesap kullanıcı bazında (tenant+kullanıcı) izole edilir. Bakiye alanı Prisma Decimal ile tutulur ve her hareket sonrasında otomatik güncellenir.
+- **Hareketler**: Gelir, gider ve virman giriş/çıkış tiplerinde kayıtlar oluşturulabilir; tarih, kategori ve açıklama bazlı filtreleme yapılabilir.
+- **Kategoriler**: Gelir ve gider tipi kategoriler ile hareketlerin sınıflandırılması sağlanır.
+- **Virman**: Hesaplar arası transferlerde çift kayıt oluşturulur ve işlem grubu kimliği ile ilişkilendirilir. Silme işlemi çift kaydı da temizler.
+- **Dışa Aktarım**: Hesap ekstresi CSV veya PDF (stub) formatında indirilerek paylaşılabilir.
+
+## Finans API'si
+
+| Metot | Uç Nokta | Açıklama |
+| --- | --- | --- |
+| `GET` | `/finance/accounts` | Kullanıcının tüm hesaplarını toplam bakiye ve gelir/gider özetleriyle listeler |
+| `POST` | `/finance/accounts` | Yeni hesap oluşturur (ad, hesap tipi, isteğe bağlı açıklama) |
+| `GET` | `/finance/accounts/:hesapId` | Tek hesabın güncel bakiyesi, gelir/gider toplamları ve hareket sayısını döner |
+| `PUT` | `/finance/accounts/:hesapId` | Hesap adı, tipi veya açıklamasını günceller |
+| `DELETE` | `/finance/accounts/:hesapId` | Hareketi bulunmayan hesabı siler |
+| `GET` | `/finance/accounts/:hesapId/movements` | Tarih aralığı, kategori, işlem tipi ve arama filtresiyle hareketleri sayfalı listeler |
+| `POST` | `/finance/accounts/:hesapId/movements` | Gelir veya gider tipi hareket ekler, bakiye otomatik güncellenir |
+| `DELETE` | `/finance/movements/:hareketId` | Hareketi siler; virman ise eşleşen hareketi de kaldırır |
+| `POST` | `/finance/transfers` | İki hesap arasında virman (transfer) kaydı oluşturur |
+| `GET` | `/finance/categories` | Kullanıcıya ait kategorileri listeler |
+| `POST` | `/finance/categories` | Yeni kategori ekler |
+| `PUT` | `/finance/categories/:kategoriId` | Kategori adını veya tipini günceller |
+| `DELETE` | `/finance/categories/:kategoriId` | Kategoriyi siler (ilişkili hareketlerde kategori null olur) |
+| `GET` | `/finance/accounts/:hesapId/statement/export` | `format=csv|pdf` parametresi ile hesap ekstresini dışa aktarır |
+
+> **Notlar:**
+>
+> - Tüm finans uç noktaları için yetkilendirme zorunludur ve tenant/kullanıcı bağlamı middleware ile otomatik olarak uygulanır.
+> - Miktarlar API yanıtlarında string olarak dönülür; istemci tarafında `Number(...)` ile formata çevirilebilir.
+> - Hareket listesindeki filtre parametreleri opsiyoneldir. `page` ve `pageSize` varsayılan olarak 1 ve 20'dir; maksimum 100 kayıt talep edilebilir.
 
 ## Çoklu Tenant Uygulaması
 
@@ -114,6 +150,12 @@ Varsayılan olarak uygulama `http://localhost:5173` adresinde çalışır. `.env
 - `AuthProvider`, `/auth/me` uç noktasını kullanarak oturum durumunu başlatır.
 - `ProtectedLayout`, yetkisiz kullanıcıları giriş sayfasına yönlendirir ve çıkış butonu sunar.
 - React Query `useMutation` kancaları, giriş/kayıt/şifre sıfırlama formlarında kullanılır.
+
+### Finans Modülü Arayüzü
+
+- **Hesap Listesi**: Toplam bakiye ve gelir/gider özetleri ile hesapları gösterir, yeni hesap açma ve silme işlemlerini destekler.
+- **Hesap Detayı**: Tarih, kategori ve arama filtreleriyle hareketleri listeler; gelir/gider girişleri, virman transferleri ve CSV/PDF dışa aktarma butonları içerir.
+- **Kategori Yönetimi**: Gelir/gider kategorileri oluşturma, güncelleme ve silme işlemlerini sağlar.
 
 ## Postman/Insomnia Koleksiyonu
 

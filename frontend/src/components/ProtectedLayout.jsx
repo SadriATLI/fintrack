@@ -17,8 +17,10 @@ function ProtectedLayout() {
     <div className="layout">
       <header className="layout__header">
         <h1>Fintrack</h1>
-        <nav>
+        <nav className="layout__nav">
           <Link to="/">Gösterge Paneli</Link>
+          <Link to="/accounts">Hesaplar</Link>
+          <Link to="/categories">Kategoriler</Link>
           <button type="button" onClick={logout}>
             Çıkış Yap
           </button>

@@ -26,9 +26,16 @@ class ForbiddenError extends AppError {
   }
 }
 
+class NotFoundError extends AppError {
+  constructor(message = 'Kayıt bulunamadı') {
+    super(message, 404);
+  }
+}
+
 module.exports = {
   AppError,
   ValidationError,
   UnauthorizedError,
   ForbiddenError,
+  NotFoundError,
 };
