@@ -1,0 +1,3 @@
+# Prisma Migration Lockfile
+datasource = "db"
+provider = "sqlite"

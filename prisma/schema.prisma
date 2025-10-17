@@ -1,0 +1,84 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Kullanici {
+  id                  String           @id @default(cuid())
+  tenantId            String
+  email               String
+  sifreHash           String
+  ad                  String?
+  soyad               String?
+  refreshTokenVersion Int              @default(0)
+  createdAt           DateTime         @default(now())
+  updatedAt           DateTime         @updatedAt
+
+  hesaplar            Hesap[]
+  kategoriler         Kategori[]
+  hareketler          HesapHareketi[]
+
+  @@unique([tenantId, email])
+  @@index([tenantId])
+}
+
+model Hesap {
+  id          String      @id @default(cuid())
+  tenantId    String
+  kullaniciId String
+  ad          String
+  hesapTipi   String
+  bakiye      Decimal     @default(0)
+  aciklama    String?
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  kullanici   Kullanici   @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
+  hareketler  HesapHareketi[]
+
+  @@index([tenantId, kullaniciId])
+  @@unique([tenantId, kullaniciId, ad])
+}
+
+model Kategori {
+  id          String      @id @default(cuid())
+  tenantId    String
+  kullaniciId String
+  ad          String
+  islemTipi   String
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  kullanici   Kullanici   @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
+  hareketler  HesapHareketi[]
+
+  @@index([tenantId, kullaniciId])
+  @@unique([tenantId, kullaniciId, ad, islemTipi])
+}
+
+model HesapHareketi {
+  id             String     @id @default(cuid())
+  tenantId       String
+  kullaniciId    String
+  hesapId        String
+  kategoriId     String?
+  islemTipi      String
+  tutar          Decimal
+  aciklama       String?
+  islemTarihi    DateTime
+  islemGrupId    String?
+  createdAt      DateTime   @default(now())
+  updatedAt      DateTime   @updatedAt
+
+  kullanici      Kullanici  @relation(fields: [kullaniciId], references: [id], onDelete: Cascade)
+  hesap          Hesap      @relation(fields: [hesapId], references: [id], onDelete: Cascade)
+  kategori       Kategori?  @relation(fields: [kategoriId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, kullaniciId])
+  @@index([hesapId, islemTarihi])
+  @@index([islemGrupId])
+}
